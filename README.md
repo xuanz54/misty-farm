@@ -81,7 +81,7 @@ npm run typecheck
 
 需要支持 WebGL 2 与 Web Audio 的现代浏览器（Chrome / Edge / Safari / Firefox）。
 
-> **关于图标**：项目不提供自定义 favicon（与 AURELIA 潮汐屿一致），标签页使用浏览器 / GitHub Pages 的默认图标。
+> **关于图标**：项目不提供任何 favicon 链接或图标文件（与 AURELIA 潮汐屿一致）。部署在 GitHub Pages 时，浏览器会自动回退使用 `https://xuanz54.github.io/favicon.ico`；本地开发时则显示浏览器默认图标。
 
 ## 项目结构
 
