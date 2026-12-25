@@ -12,6 +12,9 @@
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.14.0",
+    "@fontsource-variable/cormorant-garamond": "^5.3.1",
+    "@fontsource-variable/manrope": "^5.3.2",
+    "@fontsource-variable/noto-serif-sc": "^5.3.2",
     "three": "^0.169.0"
   },
   "devDependencies": {

@@ -1,4 +1,9 @@
+import '@fontsource-variable/cormorant-garamond/wght.css';
+import '@fontsource-variable/cormorant-garamond/wght-italic.css';
+import '@fontsource-variable/manrope/wght.css';
+import '@fontsource-variable/noto-serif-sc/wght.css';
 import './styles.css';
+import { icon, panelIcon } from './icons';
 import type { AnimalType, CharacterLook, GameState, PlaceType, Settings, ToolType } from '../core/types';
 import { SaveManager, DEFAULT_SETTINGS, SLOT_COUNT, newGameState } from '../engine/Save';
 import { audio } from '../engine/Audio';
@@ -69,8 +74,10 @@ function formatWhen(ts: number): string {
 interface HudRefs {
   date: HTMLElement;
   dot: HTMLElement;
+  phase: HTMLElement;
   sub: HTMLElement;
   time: HTMLElement;
+  dayFill: HTMLElement;
   gold: HTMLElement;
   buffs: HTMLElement;
   fps: HTMLElement;
@@ -119,7 +126,8 @@ export class UI {
   private deleteSlotArm: number | null = null;
 
   private hud: HudRefs | null = null;
-  private hudCache = { date: '', sub: '', timeGold: '', energy: '', water: '', buffs: '', hotbar: '', tiers: '', name: '' };
+  private hudCache = { date: '', sub: '', time: '', gold: '', phase: '', energy: '', water: '', buffs: '', hotbar: '', tiers: '', name: '' };
+  private modalFresh = false;
   private lastHudNow = 0;
   private fpsFrames = 0;
   private fpsTime = 0;
@@ -184,8 +192,10 @@ export class UI {
       if (!key || !(key in DEFAULT_SETTINGS)) return;
       const v = clampNum(Number(t.value) / 100, 0, 1);
       this.settings[key] = Number.isFinite(v) ? v : 0;
+      const pct = Math.round(this.settings[key] * 100);
+      t.style.setProperty('--v', `${pct}%`);
       const valEl = this.modalHost.querySelector(`.val[data-val="${key}"]`);
-      if (valEl) valEl.textContent = `${Math.round(this.settings[key] * 100)}%`;
+      if (valEl) valEl.textContent = `${pct}%`;
       SaveManager.saveSettings(this.settings);
       audio.setVolumes(this.settings);
     }
@@ -246,7 +256,9 @@ export class UI {
     const el = document.createElement('div');
     const k = kind === 'good' || kind === 'warn' || kind === 'error' || kind === 'item' ? kind : '';
     el.className = `toast ${k}`.trim();
-    el.textContent = text;
+    el.setAttribute('role', 'status');
+    const ico = k === 'good' ? 'check' : k === 'warn' || k === 'error' ? 'alert' : k === 'item' ? 'sparkle' : 'leaf';
+    el.innerHTML = `<span class="toast-ico">${icon(ico)}</span><span class="toast-txt">${esc(text)}</span><span class="toast-life" aria-hidden="true"></span>`;
     while (this.toastHost.children.length >= 4) this.toastHost.firstElementChild?.remove();
     this.toastHost.appendChild(el);
     window.setTimeout(() => {
@@ -269,11 +281,11 @@ export class UI {
       return;
     }
     boot.classList.remove('boot-hide');
-    boot.innerHTML = `<div class="boot-card">
-      <div class="boot-sprout">🥀</div>
+    boot.innerHTML = `<div class="boot-card boot-error">
+      <div class="boot-sprout">${icon('alert')}</div>
       <div class="boot-title" style="font-size:28px">农场遇到了一点问题</div>
       <div class="boot-sub" style="max-width:600px;white-space:pre-wrap;letter-spacing:.02em;line-height:1.7">${safe}</div>
-      <button class="btn primary" id="boot-reload" style="margin-top:18px;pointer-events:auto">🔄 重新加载</button>
+      <button class="btn primary" id="boot-reload" style="margin-top:18px;pointer-events:auto">${icon('refresh')} 重新加载</button>
     </div>`;
     const btn = boot.querySelector('#boot-reload');
     if (btn) btn.addEventListener('click', () => window.location.reload());
@@ -316,21 +328,22 @@ export class UI {
     return `<div class="menu">
       <div class="menu-top">
         <div class="menu-card">
-          <div class="menu-badge">🌿 3D 低多边形 · 田园生活模拟</div>
-          <div class="menu-logo"><span class="en">Misty Farm</span><span class="cn">雾隐田园</span></div>
+          <div class="menu-badge">${icon('sprout')}<span>3D 低多边形 · 田园生活模拟</span></div>
+          <div class="menu-logo"><span class="en">Misty <em>Farm</em></span><span class="cn">雾隐田园</span></div>
+          <div class="menu-ornament" aria-hidden="true"><i></i>${icon('leaf')}<i></i></div>
           <p class="menu-tag">在雾气缭绕的山谷里，种一片田、钓一池鱼、敲一筐矿，和八位小镇居民慢慢成为朋友。没有倒计时，只有属于你的四季。</p>
-          <div class="menu-btns">
-            <button class="btn primary" data-act="new-game"><span class="ico">🌱</span>新游戏<span class="sub">创建角色</span></button>
-            <button class="btn" data-act="continue-game" ${latest ? '' : 'disabled'}><span class="ico">▶️</span>继续游戏<span class="sub">${contSub}</span></button>
-            <button class="btn" data-act="menu-load"><span class="ico">📂</span>读取存档<span class="sub">${count}/${SLOT_COUNT} 个存档</span></button>
-            <button class="btn" data-act="menu-settings"><span class="ico">⚙️</span>设置<span class="sub">声音 · 画质 · 帧率</span></button>
-            <button class="btn" data-act="menu-help"><span class="ico">📖</span>玩法帮助<span class="sub">按键与指南</span></button>
-          </div>
+          <nav class="menu-btns" aria-label="主菜单">
+            <button class="btn primary" type="button" data-act="new-game"><span class="ico">${icon('sprout')}</span><span class="bt-label">新游戏</span><span class="sub">创建角色</span></button>
+            <button class="btn" type="button" data-act="continue-game" ${latest ? '' : 'disabled'}><span class="ico">${icon('play')}</span><span class="bt-label">继续游戏</span><span class="sub">${contSub}</span></button>
+            <button class="btn" type="button" data-act="menu-load"><span class="ico">${icon('folder')}</span><span class="bt-label">读取存档</span><span class="sub">${count}/${SLOT_COUNT} 个存档</span></button>
+            <button class="btn" type="button" data-act="menu-settings"><span class="ico">${icon('sliders')}</span><span class="bt-label">设置</span><span class="sub">声音 · 画质 · 帧率</span></button>
+            <button class="btn" type="button" data-act="menu-help"><span class="ico">${icon('book')}</span><span class="bt-label">玩法帮助</span><span class="sub">按键与指南</span></button>
+          </nav>
         </div>
       </div>
       <div class="menu-foot">
-        <div class="menu-tip"><b>今日小贴士</b>：鼠标左键对田地使用手中的工具或种子；按 <b>I</b> 打开背包，<b>B</b> 制作，<b>M</b> 地图，<b>ESC</b> 暂停。进度会自动保存在浏览器本地。</div>
-        <div class="menu-credit">MISTY FARM · 雾隐田园<br>Three.js 实时 3D · Web Audio 程序合成音效</div>
+        <div class="menu-tip"><b>今日小贴士</b><span>鼠标左键对田地使用手中的工具或种子；按 <kbd>I</kbd> 打开背包，<kbd>B</kbd> 制作，<kbd>M</kbd> 地图，<kbd>ESC</kbd> 暂停。进度会自动保存在浏览器本地。</span></div>
+        <div class="menu-credit"><span>MISTY FARM · 雾隐田园</span><span>Three.js 实时 3D · Web Audio 程序合成音效</span></div>
       </div>
     </div>`;
   }
@@ -341,36 +354,37 @@ export class UI {
       if (!s) {
         return `<div class="save-card empty">
           <div class="save-num">${i + 1}</div>
-          <div class="save-info"><div class="save-name">空存档位</div><div class="save-meta">这片土地还在等待它的主人</div></div>
-          <div class="save-actions"><button class="btn small ghost disabled" disabled>空</button></div>
+          <div class="save-info"><div class="save-name">空存档位</div><div class="save-meta"><span>这片土地还在等待它的主人</span></div></div>
+          <div class="save-actions"><button class="btn small ghost disabled" type="button" disabled>空</button></div>
         </div>`;
       }
       const armed = this.deleteSlotArm === i;
       const seas = SEASONS[s.season] ?? SEASONS[0];
-      return `<div class="save-card">
+      return `<div class="save-card ${armed ? 'arming' : ''}">
         <div class="save-num">${i + 1}</div>
         <div class="save-info">
           <div class="save-name">${esc(s.name)} 的农场</div>
-          <div class="save-meta">第 ${s.year} 年 · ${seas.icon} ${esc(seas.full)} 第 ${s.day} 天 · 🪙 ${s.gold} 金币<br>更新于 ${formatWhen(s.updatedAt)} · 已游玩 ${formatPlay(s.playSeconds)}</div>
+          <div class="save-meta"><span>第 ${s.year} 年 · ${seas.icon} ${esc(seas.full)} 第 ${s.day} 天 · 🪙 ${s.gold} 金币</span><span>更新于 ${formatWhen(s.updatedAt)} · 已游玩 ${formatPlay(s.playSeconds)}</span></div>
         </div>
         <div class="save-actions">
-          <button class="btn small primary" data-act="load-slot" data-slot="${i}">读取</button>
-          <button class="btn small ${armed ? 'warm pulse' : 'ghost'}" data-act="delete-slot" data-slot="${i}">${armed ? '确认删除？' : '删除'}</button>
+          <button class="btn small primary" type="button" data-act="load-slot" data-slot="${i}">${icon('play')} 读取</button>
+          <button class="btn small ${armed ? 'warm pulse' : 'ghost'}" type="button" data-act="delete-slot" data-slot="${i}">${armed ? '确认删除？' : `${icon('trash')} 删除`}</button>
         </div>
       </div>`;
     }).join('');
-    return `<div class="creator">
-      <div class="creator-card" style="grid-template-columns:1fr;width:min(760px,96vw);">
-        <div class="creator-form" style="padding:26px 28px 24px;">
-          <h2>📂 读取存档</h2>
+    return `<div class="subscreen">
+      <div class="sheet sheet-saves">
+        <div class="sheet-head">
+          <div class="sheet-kicker">${icon('folder')} <span>农场档案</span></div>
+          <h2>读取存档</h2>
           <p class="lead">选择一片正在等待你的农场继续经营。每次睡觉、定时自动保存、离开页面和返回主菜单时都会写入本地存档。</p>
-          <div class="save-list">${cards}</div>
-          <div class="creator-actions">
-            <button class="btn" data-act="menu-back">← 返回主菜单</button>
-            <button class="btn primary" data-act="new-game">🌱 新建农场</button>
-          </div>
-          <div class="small-note">存档保存在浏览器的 localStorage 中，不会上传到任何服务器。删除存档后无法恢复：需要先点一次“删除”，再点“确认删除？”。</div>
         </div>
+        <div class="save-list">${cards}</div>
+        <div class="sheet-actions">
+          <button class="btn" type="button" data-act="menu-back">${icon('arrowLeft')} 返回主菜单</button>
+          <button class="btn primary" type="button" data-act="new-game">${icon('sprout')} 新建农场</button>
+        </div>
+        <div class="sheet-note">${icon('alert')}<span>存档保存在浏览器的 localStorage 中，不会上传到任何服务器。删除存档后无法恢复：需要先点一次“删除”，再点“确认删除？”。</span></div>
       </div>
     </div>`;
   }
@@ -381,45 +395,48 @@ export class UI {
     const slotPills = [0, 1, 2].map((i) => {
       const occ = !!saves[i];
       const on = this.creator.slot === i;
-      return `<button class="pill ${on ? 'on' : ''}" data-act="creator-slot" data-slot="${i}" ${occ ? 'disabled title="该存档位已有存档"' : ''}>${i + 1}${occ ? ' · 已有存档' : ' · 空'}</button>`;
+      return `<button class="pill ${on ? 'on' : ''}" type="button" data-act="creator-slot" data-slot="${i}" ${occ ? 'disabled title="该存档位已有存档"' : ''}><b>${i + 1}</b><span>${occ ? '已有存档' : '空存档位'}</span></button>`;
     }).join('');
-    const swatchRow = (field: 'skin' | 'hair' | 'shirt' | 'pants', label: string): string => {
+    const swatchRow = (field: 'skin' | 'hair' | 'shirt' | 'pants', label: string, latin: string): string => {
       const arr = LOOK_OPTIONS[field] as string[];
       const cur = look[field];
-      return `<div class="field-row"><label>${label}</label><div class="swatch-row">${arr.map((c, i) =>
-        `<button class="swatch ${cur === i ? 'on' : ''}" style="background:${c}" data-act="look-set" data-field="${field}" data-idx="${i}" title="${label} ${i + 1}" aria-label="${label} ${i + 1}"></button>`).join('')}</div></div>`;
+      return `<div class="field-row"><label>${label}<small>${latin}</small></label><div class="swatch-row">${arr.map((c, i) =>
+        `<button class="swatch ${cur === i ? 'on' : ''}" type="button" style="background:${c}" data-act="look-set" data-field="${field}" data-idx="${i}" title="${label} ${i + 1}" aria-label="${label} ${i + 1}"></button>`).join('')}</div></div>`;
     };
-    const stepper = (field: 'hairStyle' | 'hat', label: string, text: string): string => `<div class="field-row">
-      <label>${label}</label>
+    const stepper = (field: 'hairStyle' | 'hat', label: string, latin: string, text: string): string => `<div class="field-row">
+      <label>${label}<small>${latin}</small></label>
       <div class="stepper">
-        <button data-act="look-step" data-field="${field}" data-dir="-1" aria-label="上一个">−</button>
+        <button type="button" data-act="look-step" data-field="${field}" data-dir="-1" aria-label="上一个">${icon('minus')}</button>
         <span data-stepper="${field}">${esc(text)}</span>
-        <button data-act="look-step" data-field="${field}" data-dir="1" aria-label="下一个">＋</button>
+        <button type="button" data-act="look-step" data-field="${field}" data-dir="1" aria-label="下一个">${icon('plus')}</button>
       </div>
     </div>`;
     return `<div class="creator">
       <div class="creator-card">
         <div class="creator-preview">
+          <div class="cp-badge">${icon('sparkle')} 实时 3D 预览</div>
           <canvas id="creator-canvas"></canvas>
-          <div class="cp-cap">✨ 3D 实时预览 · 每次选择都会立刻换装</div>
+          <div class="cp-cap">每次选择都会立刻换装</div>
         </div>
         <div class="creator-form">
-          <h2>🌱 创建新角色</h2>
-          <p class="lead">欢迎来到雾隐谷！先给自己起个名字、挑一身喜欢的装扮，再选一个空存档位。之后随时可以在农场里慢慢经营。</p>
-          <div class="field-row"><label>名字</label><div class="name-input"><input id="creator-name" type="text" maxlength="12" placeholder="雾隐旅人（最多 12 字）" value="${esc(this.creator.name)}" autocomplete="off" spellcheck="false"></div></div>
-          <div class="field-row"><label>存档位</label><div class="slot-pills">${slotPills}</div></div>
-          ${swatchRow('skin', '肤色')}
-          ${swatchRow('hair', '发色')}
-          ${swatchRow('shirt', '上衣')}
-          ${swatchRow('pants', '裤子')}
-          ${stepper('hairStyle', '发型', HAIR_STYLE_NAMES[mod4(look.hairStyle)])}
-          ${stepper('hat', '帽子', HAT_NAMES[mod4(look.hat)])}
+          <div class="cf-head">
+            <h2>创建新角色</h2>
+            <p class="lead">欢迎来到雾隐谷！先给自己起个名字、挑一身喜欢的装扮，再选一个空存档位。之后随时可以在农场里慢慢经营。</p>
+          </div>
+          <div class="field-row"><label>名字<small>Name</small></label><div class="name-input"><input id="creator-name" type="text" maxlength="12" placeholder="雾隐旅人（最多 12 字）" value="${esc(this.creator.name)}" autocomplete="off" spellcheck="false"></div></div>
+          <div class="field-row"><label>存档位<small>Slot</small></label><div class="slot-pills">${slotPills}</div></div>
+          ${swatchRow('skin', '肤色', 'Skin')}
+          ${swatchRow('hair', '发色', 'Hair')}
+          ${swatchRow('shirt', '上衣', 'Shirt')}
+          ${swatchRow('pants', '裤子', 'Pants')}
+          ${stepper('hairStyle', '发型', 'Style', HAIR_STYLE_NAMES[mod4(look.hairStyle)])}
+          ${stepper('hat', '帽子', 'Hat', HAT_NAMES[mod4(look.hat)])}
           <div class="creator-actions">
-            <button class="btn" data-act="creator-random">🎲 随机外观</button>
-            <button class="btn" data-act="creator-back">← 返回</button>
+            <button class="btn" type="button" data-act="creator-random">${icon('dice')} 随机外观</button>
+            <button class="btn" type="button" data-act="creator-back">${icon('arrowLeft')} 返回</button>
           </div>
           <div class="creator-actions">
-            <button class="btn primary" data-act="creator-start" style="flex:2">开始新生活 🌱</button>
+            <button class="btn primary" type="button" data-act="creator-start">${icon('sprout')} 开始新生活</button>
           </div>
           <div class="small-note">初始物资：500 金币、锄头 / 洒水壶 / 十字镐 / 斧头 / 鱼竿、萝卜 · 胡萝卜 · 土豆种子、8 份干草、2 个面包，以及鸡舍里的两只小鸡。</div>
         </div>
@@ -499,6 +516,7 @@ export class UI {
     this.selChest = null;
     this.returnArm = false;
     this.deleteSlotArm = null;
+    this.modalFresh = true;
     this.renderModal();
     document.body.classList.toggle('modal-open', !!this.modal);
     audio.uiOpen();
@@ -507,6 +525,7 @@ export class UI {
   closeModal(): void {
     if (!this.modal) return;
     this.modal = null;
+    this.modalFresh = false;
     this.selInv = null;
     this.selChest = null;
     this.returnArm = false;
@@ -583,17 +602,21 @@ export class UI {
     const g = this.game;
     const prev = this.modalHost.querySelector('.modal-body') as HTMLElement | null;
     const prevScroll = prev ? prev.scrollTop : 0;
+    const fresh = this.modalFresh;
+    this.modalFresh = false;
     const gold = g ? `<span class="m-gold" title="当前金币">🪙 ${g.state.gold}</span>` : '';
-    this.modalHost.innerHTML = `<div class="modal-layer">
-      <div class="modal-card ${res.cls ?? ''}" role="dialog" aria-modal="true">
+    const layerCls = fresh ? 'modal-layer is-open' : 'modal-layer no-anim';
+    const kindAttr = esc(kind);
+    this.modalHost.innerHTML = `<div class="${layerCls}" data-kind="${kindAttr}">
+      <div class="modal-card ${res.cls ?? ''}" data-kind="${kindAttr}" role="dialog" aria-modal="true" aria-label="${esc(res.title)}">
         <div class="modal-head">
-          <span class="m-ico">${res.icon}</span>
+          <span class="m-ico">${panelIcon(res.icon)}</span>
           <div class="m-titles">
             <h3>${esc(res.title)}</h3>
             ${res.sub ? `<div class="m-sub">${res.sub}</div>` : ''}
           </div>
           ${res.hideGold ? '' : gold}
-          <button class="modal-close" data-act="close-modal" title="关闭 (Esc)" aria-label="关闭">✕</button>
+          <button class="modal-close" type="button" data-act="close-modal" title="关闭 (Esc)" aria-label="关闭">${icon('x')}</button>
         </div>
         <div class="modal-body">${res.body}</div>
         ${res.footer ? `<div class="modal-foot">${res.footer}</div>` : ''}
@@ -1074,8 +1097,9 @@ export class UI {
     this.menuEl.classList.add('hidden');
     this.hudEl.classList.remove('hidden');
     this.modalHost.innerHTML = '';
+    this.modalFresh = false;
     this.buildHud();
-    this.hudCache = { date: '', sub: '', timeGold: '', energy: '', water: '', buffs: '', hotbar: '', tiers: '', name: '' };
+    this.hudCache = { date: '', sub: '', time: '', gold: '', phase: '', energy: '', water: '', buffs: '', hotbar: '', tiers: '', name: '' };
     this.lastHudNow = performance.now();
     this.fpsFrames = 0;
     this.fpsTime = 0;
@@ -1094,22 +1118,26 @@ export class UI {
     this.hudEl.innerHTML = `
       <div class="hud">
         <div class="hud-card hud-tl">
-          <div class="hud-date"><span class="season-dot" id="hud-dot"></span><span id="hud-date-txt"></span></div>
+          <div class="hud-date"><span class="season-dot" id="hud-dot"></span><span id="hud-date-txt"></span><span class="hud-phase" id="hud-phase">清晨</span></div>
           <div class="hud-sub"><span id="hud-sub-txt"></span></div>
-          <div class="hud-clock"><span class="time" id="hud-time">06:00</span><span class="gold" id="hud-gold">🪙 0</span></div>
+          <div class="hud-clock">
+            <span class="time" id="hud-time">06:00</span>
+            <span class="daybar" id="hud-daybar" aria-hidden="true"><i id="hud-day-fill" style="width:0%"></i></span>
+            <span class="gold" id="hud-gold">🪙 0</span>
+          </div>
         </div>
         <div class="hud-tr">
           <div class="hud-buffs" id="hud-buffs"></div>
           <div class="hud-fps" id="hud-fps">-- FPS</div>
-          <button class="hud-menu-btn" data-act="open-modal" data-kind="pause" title="暂停菜单 (ESC)" aria-label="暂停菜单">☰</button>
+          <button class="hud-menu-btn" type="button" data-act="open-modal" data-kind="pause" title="暂停菜单 (ESC)" aria-label="暂停菜单">${icon('menu')}</button>
         </div>
         <div class="hud-card hud-vitals">
           <div class="vital-row">
-            <div class="vital-lab"><span>⚡ 体力</span><small id="hud-energy-num">120/120</small></div>
+            <div class="vital-lab"><span>${icon('bolt')} 体力</span><small id="hud-energy-num">120/120</small></div>
             <div class="bar energy" id="hud-energy-bar"><i id="hud-energy-fill" style="width:100%"></i></div>
           </div>
           <div class="vital-row">
-            <div class="vital-lab"><span>💧 洒水壶</span><small id="hud-water-num">0/0</small></div>
+            <div class="vital-lab"><span>${icon('droplet')} 洒水壶</span><small id="hud-water-num">0/0</small></div>
             <div class="bar water" id="hud-water-bar"><i id="hud-water-fill" style="width:100%"></i></div>
           </div>
           <div class="vital-icons" id="hud-tiers"></div>
@@ -1120,15 +1148,15 @@ export class UI {
           <div class="hud-itemname" id="hud-itemname"></div>
           <div class="hotbar" id="hud-hotbar"></div>
           <div class="hud-keys">
-            <span>WASD 移动</span><span>Shift 奔跑</span><span>E 互动</span><span>左键 使用</span>
-            <span>Q 吃</span><span>I 背包</span><span>B 制作</span><span>M 地图</span><span>ESC 菜单</span>
+            <span><kbd>WASD</kbd> 移动</span><span><kbd>Shift</kbd> 奔跑</span><span><kbd>E</kbd> 互动</span><span>左键 使用</span>
+            <span><kbd>Q</kbd> 吃</span><span><kbd>I</kbd> 背包</span><span><kbd>B</kbd> 制作</span><span><kbd>M</kbd> 地图</span><span><kbd>ESC</kbd> 菜单</span>
           </div>
         </div>
       </div>
-      <div class="hud-card fish-hud" id="fish-hud"></div>`;
+      <div class="hud-card fish-hud" id="fish-hud" aria-live="polite"></div>`;
     const q = (sel: string) => this.hudEl.querySelector(sel) as HTMLElement;
     this.hud = {
-      date: q('#hud-date-txt'), dot: q('#hud-dot'), sub: q('#hud-sub-txt'), time: q('#hud-time'), gold: q('#hud-gold'),
+      date: q('#hud-date-txt'), dot: q('#hud-dot'), phase: q('#hud-phase'), sub: q('#hud-sub-txt'), time: q('#hud-time'), dayFill: q('#hud-day-fill'), gold: q('#hud-gold'),
       buffs: q('#hud-buffs'), fps: q('#hud-fps'),
       energyFill: q('#hud-energy-fill'), energyBar: q('#hud-energy-bar'), energyNum: q('#hud-energy-num'),
       waterFill: q('#hud-water-fill'), waterNum: q('#hud-water-num'), tiers: q('#hud-tiers'),
@@ -1207,16 +1235,42 @@ export class UI {
       h.sub.textContent = subTxt;
     }
 
-    // clock + gold
+    // clock, day phase & day progress (06:00 → 02:00 next day)
     const hours = Math.floor(s.time / 60) % 24;
     const minutes = Math.floor(s.time % 60);
     const timeTxt = `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
-    const goldTxt = `🪙 ${s.gold}`;
-    const tgSig = `${timeTxt}|${goldTxt}`;
-    if (tgSig !== this.hudCache.timeGold) {
-      this.hudCache.timeGold = tgSig;
+    if (timeTxt !== this.hudCache.time) {
+      this.hudCache.time = timeTxt;
       h.time.textContent = timeTxt;
+    }
+    const minuteOfDay = ((s.time % 1440) + 1440) % 1440;
+    const elapsed = (((minuteOfDay - 360) % 1440) + 1440) % 1440;
+    const dayPct = Math.round(clampNum(elapsed / (20 * 60), 0, 1) * 100);
+    const phaseTxt = hours >= 5 && hours < 8 ? '清晨'
+      : hours >= 8 && hours < 11 ? '上午'
+        : hours >= 11 && hours < 14 ? '正午'
+          : hours >= 14 && hours < 17 ? '午后'
+            : hours >= 17 && hours < 20 ? '黄昏'
+              : hours >= 20 && hours < 23 ? '夜晚' : '深夜';
+    const phaseSig = `${phaseTxt}|${dayPct}`;
+    if (phaseSig !== this.hudCache.phase) {
+      this.hudCache.phase = phaseSig;
+      h.phase.textContent = phaseTxt;
+      h.phase.dataset.phase = phaseTxt;
+      h.dayFill.style.width = `${dayPct}%`;
+    }
+
+    // gold (bump animation whenever it changes after the first paint)
+    const goldTxt = `🪙 ${s.gold}`;
+    if (goldTxt !== this.hudCache.gold) {
+      const hadGold = this.hudCache.gold !== '';
+      this.hudCache.gold = goldTxt;
       h.gold.textContent = goldTxt;
+      if (hadGold) {
+        h.gold.classList.remove('bump');
+        void h.gold.offsetWidth;
+        h.gold.classList.add('bump');
+      }
     }
 
     // energy
@@ -1259,7 +1313,7 @@ export class UI {
     const tierSig = `${pk}|${ax}|${rd}`;
     if (tierSig !== this.hudCache.tiers) {
       this.hudCache.tiers = tierSig;
-      h.tiers.innerHTML = `<span>⛏️ Lv${pk}</span><span>🪓 Lv${ax}</span><span>🎣 Lv${rd}</span>`;
+      h.tiers.innerHTML = `<span class="tier-chip" title="十字镐等级">${icon('pickaxe')} Lv${pk}</span><span class="tier-chip" title="斧头等级">${icon('axe')} Lv${ax}</span><span class="tier-chip" title="鱼竿等级">${icon('fish')} Lv${rd}</span>`;
     }
 
     // hotbar
@@ -1270,7 +1324,7 @@ export class UI {
       const sel = i === s.selected;
       if (!stk) {
         hbSig += '|_';
-        hbHtml += `<button class="hb-slot ${sel ? 'sel' : ''}" data-act="hotbar-click" data-i="${i}" title="快捷栏 ${hotKey(i)}（空）"><span class="k">${hotKey(i)}</span></button>`;
+        hbHtml += `<button class="hb-slot ${sel ? 'sel' : ''}" type="button" data-act="hotbar-click" data-i="${i}" title="快捷栏 ${hotKey(i)}（空）" aria-label="快捷栏 ${hotKey(i)}（空）"><span class="k">${hotKey(i)}</span></button>`;
         continue;
       }
       const def = ITEMS[stk.id] ?? getItem(stk.id);
@@ -1278,8 +1332,8 @@ export class UI {
       hbSig += `|${stk.id}:${stk.count}:${tier}`;
       const tierName = def.tool ? (TOOL_NAMES[def.tool]?.[Math.min(2, tier)] ?? '') : '';
       const tip = `${def.name}${tierName ? ` · ${tierName}` : ''}（按键 ${hotKey(i)}）`;
-      hbHtml += `<button class="hb-slot ${sel ? 'sel' : ''}" data-act="hotbar-click" data-i="${i}" title="${esc(tip)}">
-        <span class="k">${hotKey(i)}</span><span>${def.icon}</span>
+      hbHtml += `<button class="hb-slot ${sel ? 'sel' : ''}" type="button" data-act="hotbar-click" data-i="${i}" title="${esc(tip)}" aria-label="${esc(tip)}">
+        <span class="k">${hotKey(i)}</span><span class="em">${def.icon}</span>
         ${stk.count > 1 ? `<span class="c">${stk.count}</span>` : ''}
         ${tier > 0 ? `<span class="tier">${'★'.repeat(Math.min(3, tier))}</span>` : ''}
       </button>`;
@@ -1305,26 +1359,26 @@ export class UI {
   private fishMarkup(phase: FishPhase, info: FishingInfo): string {
     switch (phase) {
       case 'charging':
-        return `<div class="fh-title">🎣 蓄力抛竿</div>
+        return `<div class="fh-title">${icon('fish')} 蓄力抛竿</div>
           <div class="fh-sub">按住左键蓄力，松开抛竿<br>力度决定鱼漂落点远近</div>
           <div class="fish-power"><i id="fh-power" style="width:0%"></i></div>
           <div class="fh-hint">松开左键 / 空格 / E 抛竿</div>`;
       case 'casting':
-        return `<div class="fh-title">🎣 抛竿</div>
+        return `<div class="fh-title">${icon('fish')} 抛竿</div>
           <div class="fh-sub">鱼线划过水面…</div>
           <div class="fh-hint">等待鱼漂落水</div>`;
       case 'waiting':
-        return `<div class="fh-title">🎣 ${esc(info.zoneName || '水域')}</div>
+        return `<div class="fh-title">${icon('fish')} ${esc(info.zoneName || '水域')}</div>
           <div class="fh-sub">鱼漂安静地浮在水面上…<br>留意它的动静，先别点击</div>
           <div class="fish-bite" style="opacity:.28"><i style="width:100%"></i></div>
-          <div class="fh-hint">🌊 出现“咬钩”提示时立刻点击左键 / 空格 / E</div>`;
+          <div class="fh-hint">出现“咬钩”提示时立刻点击左键 / 空格 / E</div>`;
       case 'biting':
-        return `<div class="fh-title">❗ 鱼咬钩了！</div>
+        return `<div class="fh-title biting">${icon('alert')} 鱼咬钩了！</div>
           <div class="fish-big">${esc(info.fishIcon || '🐟')}</div>
           <div class="fish-bite"><i id="fh-bite" style="width:100%"></i></div>
           <div class="fh-hint">立即点击左键 / 空格 / E 收杆！</div>`;
       case 'minigame':
-        return `<div class="fh-title">${esc(info.fishIcon || '🐟')} ${esc(info.fishName || '鱼儿')}</div>
+        return `<div class="fh-title"><span class="fh-fish-ico">${esc(info.fishIcon || '🐟')}</span> ${esc(info.fishName || '鱼儿')}</div>
           <div class="fh-sub">${esc(info.rarity || '普通')} · ${esc(info.zoneName || '水域')}<br>让小鱼待在绿色区域里</div>
           <div class="fish-meter" id="fh-meter">
             <div class="fm-zone" id="fh-zone"></div>

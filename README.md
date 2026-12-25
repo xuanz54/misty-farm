@@ -27,6 +27,15 @@
   </tr>
 </table>
 
+## 界面与视觉
+
+- **田园手账之书（Botanical Almanac）**：暖纸底 + 深林绿玻璃 HUD，陶土橙与蜂蜜金点缀；三色织带作为纸张与弹窗的顶部收边。
+- **字体**：标题 Cormorant Garamond + Noto Serif SC，正文 Manrope，全部通过 `@fontsource-variable` 本地打包，无外部字体请求。
+- **图标**：`src/ui/icons.ts` 提供统一的 24×24 线性 SVG 图标（背包、商店、工具、鱼类、设置开关等）；物品、货币与鱼获 emoji 保留为手绘插画风。
+- **HUD**：日期 + 时段徽标 + 昼夜进度条 + 金币；右上 Buff / FPS / 菜单；右下体力 / 水壶 / 工具等级；底部 10 格快捷栏与键位提示。
+- **面板与反馈**：背包、储物箱、商店、制作、对话、目标、地图与设置全部重绘；Toast 带语义图标与 3.2 秒进度线；音量滑块、画质下拉与 FPS 开关即时生效并持久化。
+- **响应式与可访问性**：≤860px 双栏改单栏，≤720px 精简 HUD 与触控友好快捷栏；键盘 `:focus-visible` 高亮，尊重 `prefers-reduced-motion`。
+
 ## 玩法内容
 
 | 模块 | 说明 |
@@ -98,7 +107,7 @@ npm run typecheck
    ├─ data/                   作物、鱼、物品、NPC、食谱、动物、目标数据
    ├─ engine/                 输入、物理（Rapier）、存档、Web Audio 合成
    ├─ game/                   核心玩法：Game、农事、钓鱼、采矿、养殖、NPC、背包
-   ├─ ui/                     菜单 / HUD / 全部面板与界面样式
+   ├─ ui/                     菜单 / HUD / 全部面板、SVG 图标与界面样式
    └─ world/                  Three.js 世界：地形、天空、地图与全部程序化 3D 模型
 ```
 

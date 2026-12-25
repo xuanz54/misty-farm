@@ -16,6 +16,7 @@ import { FISH_MAP } from '../data/fish';
 import {
   countItem, countIngredient, hasIngredients, INV_SIZE, HOTBAR_SIZE, ingredientName, ingredientIcon, stackLimit,
 } from '../game/Inventory';
+import { icon } from './icons';
 
 export interface PanelResult {
   title: string;
@@ -42,12 +43,12 @@ export function slotHtml(stk: ItemStack | null, o: { act: string; i: number; key
   if (o.sel) cls.push('sel');
   if (o.extra) cls.push(o.extra);
   if (!stk) {
-    if (o.emptyClick) return `<button class="${cls.join(' ')}" data-act="${o.act}" data-i="${o.i}" title="空位" aria-label="空位"${o.attr ?? ''}></button>`;
+    if (o.emptyClick) return `<button class="${cls.join(' ')}" type="button" data-act="${o.act}" data-i="${o.i}" title="空位" aria-label="空位"${o.attr ?? ''}></button>`;
     return `<div class="${cls.join(' ')}"${o.attr ?? ''}></div>`;
   }
   const def = getItem(stk.id);
   const tip = o.title ?? def.name;
-  return `<button class="${cls.join(' ')}" data-act="${o.act}" data-i="${o.i}"${o.attr ?? ''} title="${esc(tip)}">${o.key ? `<span class="k">${o.key}</span>` : ''}<span>${def.icon}</span>${stk.count > 1 ? `<span class="cnt">${stk.count}</span>` : ''}</button>`;
+  return `<button class="${cls.join(' ')}" type="button" data-act="${o.act}" data-i="${o.i}"${o.attr ?? ''} title="${esc(tip)}" aria-label="${esc(tip)}${stk.count > 1 ? ` ×${stk.count}` : ''}">${o.key ? `<span class="k">${o.key}</span>` : ''}<span class="em">${def.icon}</span>${stk.count > 1 ? `<span class="cnt">${stk.count}</span>` : ''}</button>`;
 }
 
 export function invGrid(ui: UI, act: string, opts: { from?: number; to?: number; keys?: boolean; highlightSelected?: boolean; selected?: number | null } = {}): string {
@@ -113,18 +114,18 @@ function detailCard(stack: ItemStack | null, ui: UI, opts: { where: 'inv' | 'che
   let actions = '';
   if (opts.where === 'inv') {
     if ((opts.showEat || opts.showSell) && (def.edible || energy != null)) {
-      actions += `<button class="btn small primary" data-act="eat-slot" data-i="${idx}" title="右键 / Q 也可以直接吃">😋 吃下 / 使用</button>`;
+      actions += `<button class="btn small primary" type="button" data-act="eat-slot" data-i="${idx}" title="右键 / Q 也可以直接吃">${icon('utensils')} 吃下 / 使用</button>`;
     }
     if (opts.showSell && def.sell > 0 && def.category !== 'tool') {
       const val = g.slotSellValue(idx, opts.onSellBonus ?? 1);
-      actions += `<button class="btn small warm" data-act="sell-slot" data-i="${idx}" data-bonus="${opts.onSellBonus ?? 1}">💰 出售 ×${stack.count}（+${val}）</button>`;
+      actions += `<button class="btn small warm" type="button" data-act="sell-slot" data-i="${idx}" data-bonus="${opts.onSellBonus ?? 1}">${icon('coin')} 出售 ×${stack.count}（+${val}）</button>`;
     }
     if (opts.showQuick) {
-      actions += `<button class="btn small" data-act="chest-quick">📦 ${ui.selInv != null ? '放进储物箱' : '拿到背包'}</button>`;
+      actions += `<button class="btn small" type="button" data-act="chest-quick">${icon('box')} ${ui.selInv != null ? '放进储物箱' : '拿到背包'}</button>`;
     }
     if (!actions) actions = `<span class="small-note">${def.category === 'tool' ? '装备在快捷栏后使用；工具不可出售或食用。' : '这件物品暂时没有可用操作。'}</span>`;
   } else {
-    actions = `<button class="btn small" data-act="chest-quick">🎒 拿到背包</button>`;
+    actions = `<button class="btn small" type="button" data-act="chest-quick">${icon('backpack')} 拿到背包</button>`;
   }
   return `<div class="detail-card">
     <div class="detail-head"><div class="detail-icon">${def.icon}</div><div><div class="detail-name">${esc(def.name)}</div><div class="detail-cat">${esc(catName)}</div></div></div>
@@ -151,10 +152,10 @@ export function panelInventory(ui: UI): PanelResult {
   const stk = ui.selInv != null ? s.inventory[ui.selInv] ?? null : null;
   const body = `<div class="inv-layout">
     <div>
-      <div class="inv-col-title"><span>🎒 背包（${used}/${INV_SIZE}）</span><small>点击选中 · 再点另一格可交换</small></div>
+      <div class="inv-col-title"><span>${icon('backpack')} 背包（${used}/${INV_SIZE}）</span><small>点击选中 · 再点另一格可交换</small></div>
       <div class="slot-grid">${invGrid(ui, 'inv-click')}</div>
       <div class="hotbar-sep"></div>
-      <div class="inv-col-title"><span>⚡ 快捷栏（对应按键 1–9、0）</span><small>当前选中：第 ${s.selected + 1} 格</small></div>
+      <div class="inv-col-title"><span>${icon('bolt')} 快捷栏（对应按键 1–9、0）</span><small>当前选中：第 ${s.selected + 1} 格</small></div>
       ${hotbarInline(ui)}
       <div class="small-note" style="margin-top:9px">选中物品后可在右侧吃掉、出售或查看说明；工具在快捷栏中按左键使用。</div>
     </div>
@@ -181,10 +182,11 @@ export function panelChest(ui: UI, uid: string): PanelResult {
   const used = storage.filter(Boolean).length;
   const body = `<div class="inv-layout">
     <div class="chest-area">
+      <div class="inv-col-title"><span>${icon('box')} 储物箱（${used}/20）</span><small>点击选中 · 再点另一格移动</small></div>
       <div class="chest-hint">${ui.selInv != null || ui.selChest != null ? `<b>已选中 ${esc(getItem(selectedStack?.id ?? '').name)}</b>：点击另一侧的格子即可移动 / 交换；也可用右侧按钮快速转移。` : '点击箱子或背包中的物品选中，再点击另一侧格子就能移动或交换。'} </div>
       <div class="slot-grid box20">${chestGrid}</div>
       <div class="hotbar-sep"></div>
-      <div class="inv-col-title"><span>🎒 背包（${s.inventory.filter(Boolean).length}/${INV_SIZE}）</span><small>点击选中 · 再点另一格交换</small></div>
+      <div class="inv-col-title"><span>${icon('backpack')} 背包（${s.inventory.filter(Boolean).length}/${INV_SIZE}）</span><small>点击选中 · 再点另一格交换</small></div>
       <div class="slot-grid">${invGrid(ui, 'inv-click')}</div>
     </div>
     ${detailCard(selectedStack, ui, { where: ui.selChest != null ? 'chest' : 'inv', showEat: ui.selChest == null, showQuick: true })}
@@ -237,7 +239,7 @@ function sellPanel(ui: UI, bonus: number, note: string): string {
     grid += slotHtml(sellable ? stk : null, { act: 'inv-click', i, sel: ui.selInv === i, extra: stk && !sellable ? 'empty-slot' : undefined });
   }
   return `<div class="sell-panel">
-    <h4>💰 出售${bonus > 1 ? `（+${Math.round((bonus - 1) * 100)}%）` : ''}</h4>
+    <h4>${icon('coin')} 出售${bonus > 1 ? `<span class="bonus">+${Math.round((bonus - 1) * 100)}%</span>` : ''}</h4>
     <div class="small-note">${esc(note)}</div>
     <div class="sell-grid">${grid}</div>
     <div class="kv-row"><span>选中的物品</span><b>${sel && def ? `${def.icon} ${esc(def.name)} ×${sel.count}` : '尚未选择'}</b></div>
@@ -467,10 +469,10 @@ export function panelCraft(ui: UI, tab0?: string): PanelResult {
   const g = ui.game!;
   const tab = tab0 === 'cook' || tab0 === 'smelt' ? tab0 : 'craft';
   const s = g.state;
-  const tabsHtml = `<div class="tabs">
-    <button class="tab ${tab === 'craft' ? 'on' : ''}" data-act="craft-tab" data-tab="craft">🛠️ 制作与升级</button>
-    <button class="tab ${tab === 'cook' ? 'on' : ''}" data-act="craft-tab" data-tab="cook">🍳 厨房烹饪</button>
-    <button class="tab ${tab === 'smelt' ? 'on' : ''}" data-act="craft-tab" data-tab="smelt">🔥 熔炉熔炼</button>
+  const tabsHtml = `<div class="tabs" role="tablist" aria-label="制作分类">
+    <button class="tab ${tab === 'craft' ? 'on' : ''}" type="button" role="tab" aria-selected="${tab === 'craft'}" data-act="craft-tab" data-tab="craft">${icon('hammer')} 制作与升级</button>
+    <button class="tab ${tab === 'cook' ? 'on' : ''}" type="button" role="tab" aria-selected="${tab === 'cook'}" data-act="craft-tab" data-tab="cook">${icon('cook')} 厨房烹饪</button>
+    <button class="tab ${tab === 'smelt' ? 'on' : ''}" type="button" role="tab" aria-selected="${tab === 'smelt'}" data-act="craft-tab" data-tab="smelt">${icon('flame')} 熔炉熔炼</button>
   </div>`;
   let content = '';
   if (tab === 'cook') {
@@ -621,20 +623,20 @@ export function panelDialogue(ui: UI, data: DialogueData): PanelResult {
     <div class="bubble">${esc(data.text)}${reactLine}</div>
     <div class="dlg-grid">
       <div class="panel-soft">
-        <h4>🎁 送礼 <small>${st.giftedToday ? '今日已送' : '每日一次'}</small></h4>
+        <h4>${icon('gift')} 送礼 <small>${st.giftedToday ? '今日已送' : '每日一次'}</small></h4>
         ${giftHtml}
         <div class="likes-row">${loves}${likes}${dislikes}</div>
         <div class="small-note" style="margin-top:6px">${def.bio}</div>
       </div>
       <div class="panel-soft">
-        <h4>📜 居民委托 <small>${esc(q.title)}</small></h4>
+        <h4>${icon('clipboard')} 居民委托 <small>${esc(q.title)}</small></h4>
         ${questHtml}
       </div>
     </div>`;
   return {
     title: `${def.name} · ${def.title}`, icon: '💬', cls: 'wide', sub: `与${def.name}交谈 · 送礼与委托`,
     body,
-    footer: `<button class="btn small" data-act="talk-npc" data-npc="${data.npcId}">💬 再聊几句</button><span class="small-note">每天第一次交谈会提升好感</span><span class="grow"></span><button class="btn small primary" data-act="close-modal">告别 (Esc)</button>`,
+    footer: `<button class="btn small primary" data-act="talk-npc" data-npc="${data.npcId}">${icon('chat')} 再聊几句</button><span class="small-note">每天第一次交谈会提升好感</span><span class="grow"></span><button class="btn small" data-act="close-modal">告别 (Esc)</button>`,
   };
 }
 
@@ -700,7 +702,7 @@ export function panelAnimals(ui: UI, kind: 'coop' | 'barn'): PanelResult {
 export function panelHome(ui: UI): PanelResult {
   const g = ui.game!;
   const s = g.state;
-  const crops = g.farming.cropCount;
+  const crops = g.farming.cropCount();
   const species = Object.keys(s.fishRecord).length;
   const buffsHtml = s.buffs.length
     ? s.buffs.map((b) => `<span class="chip ${b.type === 'speed' ? '' : b.type === 'fishing' ? 'blue' : 'green'}">${b.type === 'speed' ? '👟 迅捷' : b.type === 'fishing' ? '🎣 渔获祝福' : '⛏️ 矿脉祝福'} ×${b.mult} · ${Math.ceil(b.remaining)}s</span>`).join('')
@@ -711,22 +713,22 @@ export function panelHome(ui: UI): PanelResult {
       <div class="info-card">
         <div class="ic-top"><div class="ic-ico">🌙</div><div><div class="ic-name">上床睡觉</div><div class="ic-sub">结算今天 · 进入明天</div></div></div>
         <div class="ic-desc">结束今天：浇过水的作物会生长，动物结算产出与成长，天气刷新，体力和水壶回满，并自动保存。确认后会立即进入次日清晨。</div>
-        <div class="ic-actions"><button class="btn small primary" data-act="sleep">🌙 睡觉（结算并保存）</button></div>
+        <div class="ic-actions"><button class="btn small primary" type="button" data-act="sleep">${icon('moon')} 睡觉（结算并保存）</button></div>
       </div>
       <div class="info-card">
         <div class="ic-top"><div class="ic-ico">🍳</div><div><div class="ic-name">厨房</div><div class="ic-sub">用收获的食材做料理</div></div></div>
         <div class="ic-desc">6 道料理：蔬菜沙拉、炒鸡蛋、鱼汤、烤鱼、面包、水果派。料理能恢复体力并带来祝福。</div>
-        <div class="ic-actions"><button class="btn small" data-act="open-craft" data-tab="cook">打开厨房烹饪</button></div>
+        <div class="ic-actions"><button class="btn small" type="button" data-act="open-craft" data-tab="cook">${icon('cook')} 打开厨房烹饪</button></div>
       </div>
       <div class="info-card">
         <div class="ic-top"><div class="ic-ico">🧰</div><div><div class="ic-name">农场储物箱</div><div class="ic-sub">放在农舍旁的 20 格箱子</div></div></div>
         <div class="ic-desc">初始有木材 ×6、石头 ×4，可以在箱子与背包之间自由转移物品。</div>
-        <div class="ic-actions"><button class="btn small" data-act="open-chest" data-uid="farm_chest">打开储物箱</button></div>
+        <div class="ic-actions"><button class="btn small" type="button" data-act="open-chest" data-uid="farm_chest">${icon('box')} 打开储物箱</button></div>
       </div>
       <div class="info-card">
         <div class="ic-top"><div class="ic-ico">📊</div><div><div class="ic-name">农场概况</div><div class="ic-sub">今天的小成就</div></div></div>
         <div class="ic-desc">已开垦 ${s.stats.tilled} 格 · 田里作物 ${crops} 株 · 动物 ${s.animals.length} 只 · 鱼类图鉴 ${species}/13 · 今日入账 ${s.dailyEarnings} 金币。</div>
-        <div class="ic-actions"><button class="btn small" data-act="open-goals">查看目标与委托</button></div>
+        <div class="ic-actions"><button class="btn small" type="button" data-act="open-goals">${icon('target')} 查看目标与委托</button></div>
       </div>
       <div class="info-card" style="grid-column:1/-1">
         <div class="ic-top"><div class="ic-ico">✨</div><div><div class="ic-name">当前祝福</div><div class="ic-sub">持续时间内生效</div></div></div>
@@ -736,7 +738,7 @@ export function panelHome(ui: UI): PanelResult {
   return {
     title: '农舍', icon: '🏡', sub: `${esc(SEASONS[s.season].full)} 第 ${s.day} 天 · ${WEATHER_INFO[s.weather].name} · 🪙 ${s.gold}`,
     body,
-    footer: `<button class="btn small" data-act="save-now">💾 保存进度</button><span class="grow"></span><button class="btn small primary" data-act="sleep">🌙 睡觉</button><button class="btn small" data-act="close-modal">离开 (Esc)</button>`,
+    footer: `<button class="btn small" type="button" data-act="save-now">${icon('save')} 保存进度</button><span class="grow"></span><button class="btn small primary" type="button" data-act="sleep">${icon('moon')} 睡觉</button><button class="btn small" type="button" data-act="close-modal">离开 (Esc)</button>`,
   };
 }
 
@@ -757,17 +759,17 @@ export function panelMine(ui: UI): PanelResult {
     const total = g.mining.nodes[layer].length;
     const alive = g.mining.aliveNodes(layer).length;
     const here = inMine && cur === layer;
-    return `<div class="info-card ${can ? '' : 'locked'} ${here ? 'here' : ''}" style="${here ? 'border-color:#d9a04b;box-shadow:0 0 0 2px rgba(217,160,75,.3)' : ''}">
+    return `<div class="info-card ${can ? '' : 'locked'} ${here ? 'here' : ''}">
       <div class="ic-top"><div class="ic-ico">${layer === 0 ? '⛏️' : layer === 1 ? '🪨' : '💎'}</div><div><div class="ic-name">第 ${layer + 1} 层 · ${esc(g.mining.layerNames[layer])}</div><div class="ic-sub">${layerSub[layer]} · 存活矿脉 ${alive}/${total}</div></div></div>
       <div class="ic-desc">${layerDesc[layer]}</div>
       <div class="ic-actions">
         ${here
-    ? `<button class="btn small warm" data-act="mine-leave">🛗 乘升降梯离开矿洞</button>`
+    ? `<button class="btn small warm" type="button" data-act="mine-leave">${icon('arrowLeft')} 乘升降梯离开矿洞</button>`
     : can
-      ? `<button class="btn small primary" data-act="enter-mine" data-layer="${layer}">${inMine ? '沿绳梯前往' : '进入'}第 ${layer + 1} 层</button>`
-      : `<button class="btn small disabled" data-act="enter-mine" data-layer="${layer}">🔒 ${layer === 1 ? '需要铜镐' : '需要铁镐'}</button>`}
+      ? `<button class="btn small primary" type="button" data-act="enter-mine" data-layer="${layer}">${inMine ? '沿绳梯前往' : '进入'}第 ${layer + 1} 层</button>`
+      : `<button class="btn small disabled" type="button" data-act="enter-mine" data-layer="${layer}">${icon('lock')} ${layer === 1 ? '需要铜镐' : '需要铁镐'}</button>`}
       </div>
-      ${!can ? `<div class="small-note">🔒 ${esc(lockHint(layer))}</div>` : ''}
+      ${!can ? `<div class="small-note">${icon('lock')} ${esc(lockHint(layer))}</div>` : ''}
     </div>`;
   }).join('');
   const body = `
@@ -778,7 +780,7 @@ export function panelMine(ui: UI): PanelResult {
   return {
     title: '雾隐矿洞', icon: '⛰️', sub: inMine ? `当前位置：矿洞第 ${cur + 1} 层` : '选择要进入的矿层',
     body,
-    footer: `<span class="small-note">⚡ 当前体力 ${Math.round(s.energy)}/${s.maxEnergy} · 当前镐子：${esc(TOOL_NAMES.pickaxe[Math.min(2, s.toolTiers.pickaxe ?? 0)])}</span><span class="grow"></span>${inMine ? '<button class="btn small warm" data-act="mine-leave">离开矿洞</button>' : ''}<button class="btn small" data-act="close-modal">关闭 (Esc)</button>`,
+    footer: `<span class="small-note">⚡ 当前体力 ${Math.round(s.energy)}/${s.maxEnergy} · 当前镐子：${esc(TOOL_NAMES.pickaxe[Math.min(2, s.toolTiers.pickaxe ?? 0)])}</span><span class="grow"></span>${inMine ? `<button class="btn small warm" type="button" data-act="mine-leave">${icon('arrowLeft')} 离开矿洞</button>` : ''}<button class="btn small" type="button" data-act="close-modal">关闭 (Esc)</button>`,
   };
 }
 
@@ -802,14 +804,17 @@ export interface NoticeData {
 
 export function panelNotice(ui: UI, data: NoticeData, kind: 'notice' | 'board' | 'shrine'): PanelResult {
   const g = ui.game!;
-  const lines = data.lines.map((l, i) => `<div class="notice-line ${kind === 'board' && i === data.lines.length - 1 ? 'quote' : ''}">${esc(l)}</div>`).join('');
+  const lines = data.lines.map((l, i) => {
+    const quote = kind === 'board' && i === data.lines.length - 1;
+    return `<div class="notice-line${quote ? ' quote' : ''}"><span class="nl-ico">${icon(quote ? 'sparkle' : 'leaf')}</span><span class="nl-txt">${esc(l)}</span></div>`;
+  }).join('');
   let extra = '';
   let foot = '';
   if (kind === 'shrine') {
     const offered = !!data.offered;
     const canOffer = !!data.canOffer;
     extra = `<div class="banner" style="margin-top:11px"><span>${offered ? '🌿' : '🎁'}</span><div>${offered ? '<b>森林的祝福</b>：之后每次在石龛前祈福可以恢复 <b>20 点体力</b>。' : '<b>需要一份供品</b>：野莓、海贝、蘑菇、水晶、苹果或蜜桃任意一份（放在背包里即可）。'}</div></div>`;
-    foot = `<button class="btn small ${offered || canOffer ? 'primary' : 'disabled'}" data-act="shrine-offer">${offered ? '🙏 祈福（+20 体力）' : '✨ 献上供品'}</button><span class="grow"></span><button class="btn small" data-act="close-modal">离开 (Esc)</button>`;
+    foot = `<button class="btn small ${offered || canOffer ? 'primary' : 'disabled'}" type="button" data-act="shrine-offer">${icon('sparkle')} ${offered ? '祈福（+20 体力）' : '献上供品'}</button><span class="grow"></span><button class="btn small" type="button" data-act="close-modal">离开 (Esc)</button>`;
   } else {
     foot = `<span class="grow"></span><button class="btn small primary" data-act="close-modal">收起 (Esc)</button>`;
   }
@@ -919,20 +924,23 @@ export function panelPause(ui: UI): PanelResult {
     ${s.flags.greenhouse ? '<span class="chip green">🏛️ 温室已修复</span>' : ''}
   </div>`;
   const confirm = ui.returnArm
-    ? `<div class="banner" style="border-color:#e4b09a;background:linear-gradient(120deg,#fdeee6,#f8ddcf)"><span>⚠️</span><div><b>确定要返回主菜单吗？</b>当前进度会先保存，之后可以在主菜单的“读取存档”里继续今天的农场生活。</div></div>`
+    ? `<div class="banner banner-warn"><span>${icon('alert')}</span><div><b>确定要返回主菜单吗？</b>当前进度会先保存，之后可以在主菜单的“读取存档”里继续今天的农场生活。</div></div>`
     : '';
   const body = `${meta}${confirm}
     <div class="pause-grid">
-      <button class="btn primary" data-act="close-modal">🌿 继续游戏（Esc）</button>
-      <button class="btn" data-act="save-now">💾 保存进度</button>
-      <button class="btn" data-act="open-modal" data-kind="settings">⚙️ 设置（音量 · 画质 · 帧率）</button>
-      <button class="btn" data-act="open-modal" data-kind="help">📖 玩法帮助</button>
-      <button class="btn" data-act="open-modal" data-kind="goals">🎯 目标与委托</button>
+      <button class="btn primary" type="button" data-act="close-modal">${icon('play')} 继续游戏（Esc）</button>
+      <button class="btn" type="button" data-act="save-now">${icon('save')} 保存进度</button>
+      <button class="btn" type="button" data-act="open-modal" data-kind="settings">${icon('sliders')} 设置（音量 · 画质 · 帧率）</button>
+      <button class="btn" type="button" data-act="open-modal" data-kind="help">${icon('book')} 玩法帮助</button>
+      <button class="btn" type="button" data-act="open-modal" data-kind="goals">${icon('target')} 目标与委托</button>
       ${ui.returnArm
-    ? `<button class="btn warm pulse" data-act="return-menu-confirm">🏠 确认保存并返回主菜单</button><button class="btn ghost" data-act="return-menu-cancel">再想想，留在农场</button>`
-    : `<button class="btn ghost" data-act="return-menu-arm">🏠 返回主菜单</button>`}
+    ? `<button class="btn warm pulse" type="button" data-act="return-menu-confirm">${icon('home')} 确认保存并返回主菜单</button><button class="btn ghost" type="button" data-act="return-menu-cancel">${icon('arrowLeft')} 再想想，留在农场</button>`
+    : `<button class="btn ghost" type="button" data-act="return-menu-arm">${icon('home')} 返回主菜单</button>`}
     </div>`;
-  return { title: '游戏暂停', icon: '⏸️', sub: `${esc(s.player.name)} 的农场 · 时间已暂停`, cls: 'narrow', body, hideGold: true, footer: `<span class="small-note">💾 每 75 秒自动保存一次，睡觉时也会自动保存。</span>` };
+  return {
+    title: '游戏暂停', icon: '⏸️', sub: `${esc(s.player.name)} 的农场 · 时间已暂停`, cls: 'narrow', body, hideGold: true,
+    footer: `<span class="small-note">${icon('save')} 每 75 秒自动保存一次，睡觉时也会自动保存。</span>`,
+  };
 }
 
 export function panelHelp(_ui: UI): PanelResult {
@@ -946,29 +954,50 @@ export function panelHelp(_ui: UI): PanelResult {
     ['🏘️ 小镇与居民', '<li>小镇有杂货铺、鱼具店、酒馆、铁匠铺、木语工坊，走到门口按 E 进入</li><li>与 8 位居民交谈、送礼（每天一次），接取并完成委托获得金币与好感</li><li>地图上的彩点是居民当前所在位置（<kbd>M</kbd> 打开地图）</li><li>喷泉边歇息 +25 体力，长椅 +10 体力，但会推进一点时间</li>'],
     ['🏗️ 建筑与装饰', '<li>木语工坊：扩建农田到 16×16、住宅 Lv2、修复温室、新鸡舍 ×2、新畜棚 ×2</li><li>购买建筑或装饰后进入放置模式：左键 / <kbd>E</kbd> 确认，<kbd>R</kbd> 旋转，右键 / <kbd>ESC</kbd> 取消并退款</li><li><kbd>B</kbd> 打开制作 / 烹饪 / 熔炼；<kbd>J</kbd> 查看目标；<kbd>M</kbd> 地图；<kbd>H</kbd> 本帮助</li>'],
   ];
-  const body = `<div class="banner"><span>🌿</span><div><b>欢迎来到雾隐田园！</b>慢慢来，不用赶时间——种田、钓鱼、采矿、交朋友，按照自己的节奏经营这片土地吧。右上角的 ⏸ 按钮可以随时打开暂停菜单。</div></div>
+  const body = `<div class="banner"><span>${icon('leaf')}</span><div><b>欢迎来到雾隐田园！</b>慢慢来，不用赶时间——种田、钓鱼、采矿、交朋友，按照自己的节奏经营这片土地吧。右上角的菜单按钮可以随时打开暂停菜单。</div></div>
     <div class="help-grid">${cards.map(([t, li]) => `<div class="help-card"><h4>${t}</h4><ul>${li}</ul></div>`).join('')}</div>`;
-  return { title: '玩法帮助', icon: '📖', sub: '键位、玩法与经营提示', cls: 'wide', body, footer: `<span class="grow"></span><button class="btn small primary" data-act="close-modal">知道了 (Esc)</button>`, hideGold: true };
+  return { title: '玩法帮助', icon: '📖', sub: '键位、玩法与经营提示', cls: 'wide', body, footer: `<span class="grow"></span><button class="btn small primary" type="button" data-act="close-modal">${icon('check')} 知道了 (Esc)</button>`, hideGold: true };
 }
 
 export function panelSettings(ui: UI): PanelResult {
   const s = ui.settings;
   const pct = (v: number) => `${Math.round(v * 100)}%`;
-  const row = (key: 'master' | 'music' | 'ambient' | 'sfx', label: string) => `<div class="settings-row"><label>${label}</label><input type="range" min="0" max="100" step="1" value="${Math.round(s[key] * 100)}" data-setting="${key}" aria-label="${label}"><span class="val" data-val="${key}">${pct(s[key])}</span></div>`;
+  const row = (key: 'master' | 'music' | 'ambient' | 'sfx', label: string, latin: string) => {
+    const val = Math.round(s[key] * 100);
+    return `<div class="settings-row">
+      <label>${label}<small>${latin}</small></label>
+      <div class="range-wrap">
+        <input type="range" min="0" max="100" step="1" value="${val}" data-setting="${key}" aria-label="${label}" style="--v:${val}%">
+        <span class="val" data-val="${key}">${pct(s[key])}</span>
+      </div>
+    </div>`;
+  };
   const body = `
-    ${row('master', '主音量')}${row('music', '音乐')}${row('ambient', '环境音')}${row('sfx', '音效')}
+    <div class="settings-group">
+      <div class="settings-kicker">${icon('sliders')} <span>声音</span></div>
+      ${row('master', '主音量', 'Master')}${row('music', '音乐', 'Music')}${row('ambient', '环境音', 'Ambient')}${row('sfx', '音效', 'Effects')}
+    </div>
     <div class="settings-divider"></div>
-    <div class="settings-row"><label>画质</label><select data-setting-quality>
-      <option value="low" ${s.quality === 'low' ? 'selected' : ''}>低（流畅 · 关闭阴影）</option>
-      <option value="medium" ${s.quality === 'medium' ? 'selected' : ''}>中（均衡）</option>
-      <option value="high" ${s.quality === 'high' ? 'selected' : ''}>高（阴影与高清渲染）</option>
-    </select></div>
-    <div class="settings-row"><label>显示帧率</label><input type="checkbox" data-setting-fps ${s.showFps ? 'checked' : ''}><span class="small-note">在屏幕右上角显示实时 FPS（方便检查性能）</span></div>
+    <div class="settings-group">
+      <div class="settings-kicker">${icon('sun')} <span>画面与性能</span></div>
+      <div class="settings-row"><label>画质<small>Quality</small></label><div class="select-wrap"><select data-setting-quality aria-label="画质">
+        <option value="low" ${s.quality === 'low' ? 'selected' : ''}>低（流畅 · 关闭阴影）</option>
+        <option value="medium" ${s.quality === 'medium' ? 'selected' : ''}>中（均衡）</option>
+        <option value="high" ${s.quality === 'high' ? 'selected' : ''}>高（阴影与高清渲染）</option>
+      </select></div></div>
+      <div class="switch-row">
+        <label class="switch-field" for="setting-fps">
+          <span class="switch-txt">显示帧率<small>Show FPS</small></span>
+        </label>
+        <span class="switch"><input id="setting-fps" type="checkbox" data-setting-fps ${s.showFps ? 'checked' : ''} aria-label="显示帧率"><span class="switch-track" aria-hidden="true"></span></span>
+      </div>
+      <div class="small-note">在屏幕右上角显示实时 FPS（方便检查性能）。</div>
+    </div>
     <div class="settings-divider"></div>
     <div class="small-note">音量与帧率开关立即生效并自动保存；画质调整会在下次进入游戏（返回主菜单再读档）时完整生效。所有声音均由浏览器 Web Audio 实时合成。</div>`;
   return {
     title: '设置', icon: '⚙️', sub: '声音与画面', cls: 'narrow', body, hideGold: true,
-    footer: `<button class="btn small" data-act="reset-settings">恢复默认</button><span class="grow"></span><button class="btn small primary" data-act="close-modal">完成 (Esc)</button>`,
+    footer: `<button class="btn small" type="button" data-act="reset-settings">${icon('refresh')} 恢复默认</button><span class="grow"></span><button class="btn small primary" type="button" data-act="close-modal">${icon('check')} 完成 (Esc)</button>`,
   };
 }
 
@@ -989,7 +1018,7 @@ export function panelFishResult(_ui: UI, info: CatchInfo): PanelResult {
     <div class="catch-desc">${esc(def?.desc ?? '一条新鲜出水的鱼，已经放进你的背包。')}</div>
   </div>`;
   return {
-    title: '🎉 钓到了！', icon: '🎣', sub: '鱼获已放入背包', cls: 'narrow', hideGold: true, body,
+    title: '钓到了！', icon: '🎣', sub: '鱼获已放入背包', cls: 'narrow', hideGold: true, body,
     footer: `<span class="small-note">去阿澜鱼具店出售可多得 15% 金币</span><span class="grow"></span><button class="btn primary" data-act="close-modal">收入背包 (Esc)</button>`,
   };
 }
@@ -1014,7 +1043,7 @@ export function panelDaySummary(_ui: UI, d: DaySummary): PanelResult {
     <div class="catch-desc">${d.hungry > 0 ? '有些动物昨天没喂干草，好感下降了。记得每天喂食并抚摸它们哦。' : d.withered > 0 ? '部分作物因季节更替枯萎了。修复温室后，所有作物都能四季生长。' : '新的一天开始了：体力和水壶已经补满，浇过水的作物会继续生长。'}</div>
   </div>`;
   return {
-    title: `🌅 清晨 · 第 ${d.day} 天`, icon: '☀️', sub: `${seas.full} · 第 ${d.year} 年 · 已自动保存`, cls: 'narrow', hideGold: true, body,
+    title: `清晨 · 第 ${d.day} 天`, icon: '☀️', sub: `${seas.full} · 第 ${d.year} 年 · 已自动保存`, cls: 'narrow', hideGold: true, body,
     footer: `<span class="small-note">新的一天，继续加油！</span><span class="grow"></span><button class="btn primary" data-act="close-modal">迎接新的一天</button>`,
   };
 }
